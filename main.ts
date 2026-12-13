@@ -86,6 +86,23 @@ rows.forEach((row: any, i: number) => {
 });
 if (rows.length < 100 || rows.length > 4000) fail(`${rows.length} rows`);
 for (const w of snap.watchlist) if (!seen.has(w)) fail(`watchlist slug ${w} missing`);
+// The ledger must account for every protocol exactly once, and every verdict
+// on the board must be one the farm scenario can actually produce.
+const accounted = R.ledger.reduce((s: number, l: any) => s + l.n, 0);
+if (accounted !== snap.protocols.length) {
+  fail(`ledger accounts for ${accounted} of ${snap.protocols.length} protocols`);
+}
+for (const row of rows) {
+  if (!['FARM', 'MARGINAL', 'SKIP'].includes(row.farm_verdict)) {
+    fail(`row ${row.rank}: verdict ${row.farm_verdict}`);
+  }
+  if (!(row.launch_odds_2y > 0 && row.launch_odds_2y < 1)) {
+    fail(`row ${row.rank}: odds ${row.launch_odds_2y} outside (0, 1)`);
+  }
+  if (row.implied_p25_p75_usd[0] > row.implied_p25_p75_usd[1]) {
+    fail(`row ${row.rank}: P25 above P75`);
+  }
+}
 
 const totals = rows.reduce((s: number, r: any) => s + r.implied_value_usd, 0);
 mkdirSync(out, { recursive: true });
@@ -120,6 +137,7 @@ const v = R.value, o = R.odds, verdicts = rows.reduce((m: Record<string, number>
 process.stdout.write(
   `nest: ${snap.protocols.length} protocols, ${snap.watchlist.length} on the watchlist, ${rows.length} ranked; value terms ${v.ladder.kept.join('+') || 'flat'}, ` +
     `held-out miss x${v.ladder.final.loo.toFixed(2)} leave-one-out, x${v.ladder.final.wf.toFixed(2)} walk-forward, nested x${v.nested.miss.toFixed(2)}; ` +
-    `odds terms ${o.terms.join('+') || 'base'}, Brier ${o.final.cv.toFixed(3)} CV / ${o.final.wf.toFixed(3)} walk-forward vs base ${o.base.brier.toFixed(3)}; verdicts ${JSON.stringify(verdicts)}\n` +
+    `odds terms ${o.terms.join('+') || 'base'}, Brier ${o.final.cv.toFixed(3)} CV / ${o.final.wf.toFixed(3)} walk-forward vs base ${o.base.brier.toFixed(3)}, ` +
+    `AUC ${o.auc.cv.toFixed(3)} CV / ${o.auc.wf.toFixed(3)} walk-forward; verdicts ${JSON.stringify(verdicts)}\n` +
     `nest: wrote board.json, data.js, dashboard/ (${dash.length} files), screenshots/ (${shots.length}) and dossier.json to ${out}; model.js sha256 ${modelSha.slice(0, 12)}\n`,
 );

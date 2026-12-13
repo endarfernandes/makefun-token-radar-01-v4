@@ -26,53 +26,6 @@ function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').
 function laneTag(l) { return l === 'watch' ? '<span class="tag watch">watchlist</span>' : l === 'offlist' ? '<span class="tag offlist">off-list ×0.5</span>' : ''; }
 function verdictCounts() { return rows.reduce((m, r) => ((m[r.farm_verdict] = (m[r.farm_verdict] || 0) + 1), m), {}); }
 
-function renderKpis() {
-  const v = ev.value, o = ev.odds, vc = verdictCounts();
-  const accounted = ev.ledger.reduce((s, l) => s + l.n, 0);
-  const kpi = (cls, val, label) => '<div class="kpi ' + cls + '"><div class="v">' + val + '</div><div class="k">' + label + '</div></div>';
-  $('kpis').innerHTML =
-    kpi('good', accounted + ' / ' + IN.snapshot.protocols.length, 'protocols accounted · 9 lanes') +
-    kpi('', rows.length + ' ranked', 'watchlist 40/40 · total implied ' + money(IN.board.total)) +
-    kpi('good', '×' + v.ladder.final.wf.toFixed(2) + ' WF', 'value miss walk-forward · ×' + v.ladder.final.loo.toFixed(2) + ' LOO · nested ×' + v.nested.miss.toFixed(2)) +
-    kpi('', 'Brier ' + o.final.cv.toFixed(3).slice(1) + ' · AUC ' + o.auc.cv.toFixed(3).slice(1), 'odds 10-fold · ' + o.final.wf.toFixed(3) + ' WF vs base ' + o.base.brier.toFixed(3)) +
-    kpi('good', vc.FARM + ' FARM', vc.MARGINAL + ' marginal · ' + vc.SKIP + ' skip · costed plans on every row') +
-    kpi('warn', (v.ranges.loo[1] * 100).toFixed(0) + '% in band', 'P25–P75 coverage LOO · honest is ~50%');
-}
-
-function renderPanels() {
-  // Best farms: the lane a farmer actually acts on, by net per hour of work.
-  const best = [...rows].sort((a, b) => perH(b) - perH(a)).slice(0, 6);
-  const maxH = Math.max(...best.map(perH), 1);
-  $('bestfarms').innerHTML = '<h3>Best farms <b>· net per hour of work</b></h3>' + best.map((r) =>
-    '<div class="farmrow" data-slug="' + r.slug + '"><span class="fname">' + esc(r.name) + ' <small>#' + r.rank + ' · ' + money(r.implied_value_usd) + ' implied</small></span>' +
-    '<span class="bar"><i style="width:' + Math.max(4, perH(r) / maxH * 100).toFixed(0) + '%"></i></span>' +
-    '<span class="fnet">$' + perH(r).toFixed(0) + '/h</span></div>').join('') +
-    '<p class="note">The top of the board is not the best farm: giant protocols dilute a ticket. Click a row for its costed plan.</p>';
-  // Scatter: launch odds (x) against implied value (y, log), coloured by verdict.
-  const W = 460, H = 150, L = 44, B = 22, T = 6;
-  const ys = rows.map((r) => Math.log10(Math.max(r.implied_value_usd, 1e3)));
-  const y0 = Math.floor(Math.min(...ys)), y1 = Math.ceil(Math.max(...ys));
-  const X = (o) => L + o * (W - L - 8), Y = (v) => T + (y1 - Math.log10(Math.max(v, 1e3))) / (y1 - y0) * (H - T - B);
-  const col = { FARM: 'var(--grn)', MARGINAL: 'var(--amb)', SKIP: 'var(--red)' };
-  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Scatter of launch odds against implied value">';
-  for (let g = y0; g <= y1; g++) svg += '<line class="grid" x1="' + L + '" x2="' + (W - 8) + '" y1="' + Y(10 ** g) + '" y2="' + Y(10 ** g) + '"/><text x="2" y="' + (Y(10 ** g) + 3) + '">' + money(10 ** g) + '</text>';
-  for (const o of [0, 0.25, 0.5, 0.75, 1]) svg += '<text x="' + (o === 1 ? W - 34 : X(o) - 8) + '" y="' + (H - 6) + '">' + (o * 100) + '%</text>';
-  for (const r of rows) svg += '<circle cx="' + X(r.launch_odds_2y).toFixed(1) + '" cy="' + Y(r.implied_value_usd).toFixed(1) + '" r="2.6" fill="' + col[r.farm_verdict] + '" fill-opacity="0.75"><title>' + esc(r.name) + '</title></circle>';
-  const top1 = rows[0];
-  svg += '<text x="' + Math.min(X(top1.launch_odds_2y) + 6, W - 130) + '" y="' + (Y(top1.implied_value_usd) - 4) + '" fill="var(--ink)">#1 ' + esc(top1.name) + '</text>';
-  svg += '</svg>';
-  $('scatter').innerHTML = '<h3>Launch odds 2y <b>vs implied value</b> · FARM / marginal / skip</h3>' + svg;
-  // Category breakdown: where the implied value sits.
-  const cats = {};
-  for (const r of rows) { const c = r.category || 'No category'; cats[c] = (cats[c] || 0) + r.implied_value_usd; }
-  const top = Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const maxC = top[0][1];
-  $('cats').innerHTML = '<h3>Implied value <b>by category</b></h3>' + top.map(([c, v]) =>
-    '<div class="catrow"><span class="cname">' + esc(c) + '</span><span class="bar sky"><i style="width:' + (v / maxC * 100).toFixed(0) + '%"></i></span><span class="cval">' + money(v) + '</span></div>').join('') +
-    '<p class="note">' + Object.keys(cats).length + ' categories on the board · filter below to isolate one.</p>';
-  document.querySelectorAll('.farmrow').forEach((el) => el.addEventListener('click', () => { location.hash = 'detail:' + el.dataset.slug; }));
-}
-
 function filtered() {
   const q = state.q.trim().toLowerCase();
   return rows.filter((r) =>
