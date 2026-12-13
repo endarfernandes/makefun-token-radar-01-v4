@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEST — Token Launch Radar</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="scope">◉</span> NEST <span class="sub">token launch radar — launch odds × value if it launches, every term held-out tested twice</span></div>
+  <div class="meta" id="meta"></div>
+</header>
+<section class="kpis" id="kpis" aria-label="Model integrity"></section>
+<section class="panels" id="panels" aria-label="Best farms and board shape">
+  <div class="panel" id="bestfarms"></div>
+  <div class="panel" id="scatter"></div>
+  <div class="panel" id="cats"></div>
+</section>
+<section class="controls">
+  <input id="q" type="search" placeholder="Search name or slug…" aria-label="Search protocols">
+  <select id="lane" aria-label="Lane">
+    <option value="all">All lanes</option>
+    <option value="watch">Watchlist</option>
+    <option value="early">Early, below the floor</option>
+    <option value="offlist">Off-list</option>
+  </select>
+  <select id="cat" aria-label="Category"><option value="all">All categories</option></select>
+  <select id="verdict" aria-label="Farm verdict">
+    <option value="all">Any verdict</option>
+    <option value="FARM">FARM</option>
+    <option value="MARGINAL">MARGINAL</option>
+    <option value="SKIP">SKIP</option>
+  </select>
+  <select id="sort" aria-label="Sort by">
+    <option value="implied">Sort: implied value</option>
+    <option value="net">Sort: farm net / hour</option>
+    <option value="tvl">Sort: TVL</option>
+    <option value="odds">Sort: launch odds</option>
+    <option value="age">Sort: age without token</option>
+  </select>
+  <span class="parity" id="parity">recomputing…</span>
+</section>
+<main>
+  <section id="detail" hidden></section>
+  <section id="boardwrap">
+    <table id="board">
+      <thead><tr>
+        <th data-k="rank">#</th><th data-k="name">Protocol</th><th data-k="tvl">TVL</th>
+        <th data-k="g">7d</th><th data-k="age">Age</th><th data-k="value">Value if launched</th>
+        <th data-k="odds">Odds 2y</th><th data-k="implied">Implied value</th><th>Range P25–P75</th><th data-k="verdict">Farm verdict</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="count" id="rowcount"></p>
+  </section>
+  <section id="method" aria-label="Methodology"></section>
+</main>
+<footer>
+  <p>NEST is a program, not a prediction: every implied value is this entry's own claim from the sealed
+  snapshot's figures, and the page re-runs the model in your browser to prove the board. A protocol is
+  described as recording no token, never as having none — the snapshot is DefiLlama's record, not proof.</p>
+</footer>
+<script src="model.js"></script>
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
